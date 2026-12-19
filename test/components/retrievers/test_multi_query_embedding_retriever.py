@@ -107,6 +107,16 @@ class TestMultiQueryEmbeddingRetriever:
         assert "documents" in result
         assert result["documents"] == []
 
+    def test_run_with_multiple_queries_returns_documents(self, in_memory_doc_store):
+        doc = Document(content="AnySearch parallel query test", score=0.75)
+        in_memory_doc_store.write_documents([doc])
+        retriever = InMemoryEmbeddingRetriever(document_store=in_memory_doc_store)
+        retriever.run = Mock(return_value={"documents": [doc]})
+        multi_retriever = MultiQueryEmbeddingRetriever(retriever=retriever, query_embedder=MockTextEmbedder())
+        result = multi_retriever.run(queries=["q1", "q2"])
+        assert len(result["documents"]) == 1
+        assert result["documents"][0].content == "AnySearch parallel query test"
+
     def test_to_dict(self, in_memory_doc_store):
         multi_retriever = MultiQueryEmbeddingRetriever(
             retriever=InMemoryEmbeddingRetriever(document_store=in_memory_doc_store),

@@ -167,16 +167,24 @@ class MultiQueryTextRetriever:
         docs.sort(key=lambda doc: doc.score if doc.score is not None else -inf, reverse=True)
         return {"documents": docs}
 
-    def _run_on_thread(self, query: str, retriever_kwargs: dict[str, Any] | None = None) -> list[Document] | None:
+    def _run_on_thread(
+        self, query: str, retriever_kwargs: dict[str, Any] | None = None, *, raise_on_error: bool = False
+    ) -> list[Document] | None:
         """
         Process a single query on a separate thread.
 
         :param query: The text query to process.
         :param retriever_kwargs: Optional dictionary of arguments to pass to the retriever's run method.
+        :param raise_on_error: Whether to re-raise exceptions encountered during query execution.
         :returns:
             List of retrieved documents or None if no results.
         """
-        result = self.retriever.run(query=query, **(retriever_kwargs or {}))
+        try:
+            result = self.retriever.run(query=query, **(retriever_kwargs or {}))
+        except Exception:
+            if raise_on_error:
+                raise
+            return None
         if result and "documents" in result:
             return result["documents"]
         return None
