@@ -154,6 +154,9 @@ def _prepare_ordering_comparison(
             return value, filter_value, False
         value, filter_value = _ensure_both_dates_naive_or_aware(value, filter_value)
 
+    if isinstance(value, (list, dict)):
+        msg = f"Document value can't be of type {type(value)} using operators '>', '>=', '<', '<='"
+        raise FilterError(msg)
     if isinstance(filter_value, list):
         msg = f"Filter value can't be of type {type(filter_value)} using operators '>', '>=', '<', '<='"
         raise FilterError(msg)

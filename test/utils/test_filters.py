@@ -800,6 +800,16 @@ def test_document_matches_filter_raises_error(filters):
         document_matches_filter(filters, document)
 
 
+@pytest.mark.parametrize("operator", [">", ">=", "<", "<="])
+@pytest.mark.parametrize("doc_value", [[1, 2, 3], {"a": 1}])
+def test_document_matches_filter_ordering_with_list_or_dict_document_value_raises_error(operator, doc_value):
+    document = Document(meta={"field_val": doc_value})
+    filters = {"field": "meta.field_val", "operator": operator, "value": 2}
+
+    with pytest.raises(FilterError):
+        document_matches_filter(filters, document)
+
+
 @pytest.mark.parametrize(
     "filters,expected_message",
     [
