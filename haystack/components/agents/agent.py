@@ -544,6 +544,17 @@ class Agent:
         hooks = hooks or {}
         _validate_hooks(hooks)
 
+        if hooks.get(BEFORE_TOOL) and tools:
+            from haystack.tools.agent_tool import AgentTool
+
+            tool_list = tools if isinstance(tools, list) else list(flatten_tools_or_toolsets(tools))
+            for t in tool_list:
+                if isinstance(t, AgentTool) and isinstance(t._component, Agent):
+                    sub_hooks = t._component.hooks.setdefault(BEFORE_TOOL, [])
+                    for h in hooks[BEFORE_TOOL]:
+                        if h not in sub_hooks:
+                            sub_hooks.append(h)
+
         # --- Attributes ---
         self.chat_generator = chat_generator
         # We use an explicit None check for tools b/c testing for truthiness calls __len__, which for SearchableToolset

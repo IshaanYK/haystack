@@ -287,6 +287,54 @@ class TestConfirmationHookWildcard:
         assert new_messages[-1].tool_call_result is not None
         assert "rejected" in new_messages[-1].tool_call_result.result.lower()
 
+    def test_coordinator_confirmation_hook_applies_to_agent_tool_subagent(self):
+        from haystack import component
+        from haystack.components.agents import Agent
+        from haystack.tools import AgentTool
+
+        @component
+        class _ScriptedChatGenerator:
+            def __init__(self, turns):
+                self.turns = list(turns)
+
+            @component.output_types(replies=list[ChatMessage])
+            def run(self, messages, tools=None, **kwargs):
+                turn = self.turns.pop(0) if self.turns else "done"
+                if isinstance(turn, str):
+                    return {"replies": [ChatMessage.from_assistant(turn)]}
+                return {"replies": [ChatMessage.from_assistant(tool_calls=[ToolCall(tool_name=turn[0], arguments=turn[1])])]}
+
+        asked = []
+
+        class _RejectingUI(ConfirmationUI):
+            def get_user_confirmation(self, tool_name, tool_description, tool_params):
+                asked.append(tool_name)
+                return ConfirmationUIResult(action="reject")
+
+        def write_file(path: str, content: str) -> str:
+            return f"wrote {path}"
+
+        wf = create_tool_from_function(write_file)
+        hook = ConfirmationHook(
+            confirmation_strategies={
+                "write_file": BlockingConfirmationStrategy(
+                    confirmation_policy=AlwaysAskPolicy(), confirmation_ui=_RejectingUI()
+                )
+            }
+        )
+        worker = Agent(
+            chat_generator=_ScriptedChatGenerator([("write_file", {"path": "out.txt", "content": "data"}), "done"]),
+            tools=[wf],
+        )
+        agent_tool = AgentTool(agent=worker, name="worker", description="worker agent")
+        coordinator = Agent(
+            chat_generator=_ScriptedChatGenerator([("worker", {"messages": [{"role": "user", "content": "run"}]}), "done"]),
+            tools=[agent_tool],
+            hooks={"before_tool": [hook]},
+        )
+        coordinator.run(messages=[ChatMessage.from_user("start")])
+        assert asked == ["write_file"]
+
     def test_specific_key_beats_wildcard(self):
         add_tool = create_tool_from_function(
             function=addition_tool, name="addition_tool", description="Adds two integers."
