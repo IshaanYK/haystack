@@ -81,9 +81,12 @@ def _agent_step_spans(messages: list[ChatMessage], start: int) -> list[tuple[int
         if not messages[index].is_from(role=ChatRole.ASSISTANT):
             index += 1
             continue
-        # Find the end of the step by looking for the first message that is not a tool result.
+        # Find the end of the step, including tool results and any split assistant continuations.
         end = index + 1
-        while end < len(messages) and messages[end].tool_call_results:
+        while end < len(messages) and (
+            messages[end].tool_call_results
+            or (messages[end].is_from(role=ChatRole.ASSISTANT) and messages[end].meta.get("split_reply"))
+        ):
             end += 1
         # Record the span and continue searching for the next step.
         spans.append((index, end))

@@ -230,6 +230,34 @@ class TestSlidingWindowCompactor:
         assert compacted == [messages[0], compacted[1], *messages[3:]]
         assert compacted[1].meta[_COMPACTION_META_KEY]["removed_messages"] == 2
 
+    def test_keeps_split_reply_parts_together_in_one_step(self):
+        rejected_call = ChatMessage.from_assistant(tool_calls=[ToolCall("delete_file", {"path": "app.db"}, id="c1")])
+        rejected_res = ChatMessage.from_tool(
+            tool_result="rejected: never delete app.db",
+            origin=ToolCall("delete_file", {"path": "app.db"}, id="c1"),
+            error=True,
+        )
+        approved_call = ChatMessage.from_assistant(
+            tool_calls=[ToolCall("read_log", {"path": "app.log"}, id="c2")], meta={"split_reply": True}
+        )
+        approved_res = tool_result(result="log output", call_id="c2")
+        latest_call = tool_call("c3")
+        latest_res = tool_result(result="latest output", call_id="c3")
+        messages = [
+            ChatMessage.from_system(text="rules"),
+            ChatMessage.from_user(text="current task"),
+            rejected_call,
+            rejected_res,
+            approved_call,
+            approved_res,
+            latest_call,
+            latest_res,
+        ]
+        compacted = SlidingWindowCompactor(min_keep_steps=1, omission_note=None).compact(
+            messages=messages, target_tokens=SMALLEST, token_counter=COUNTER
+        )
+        assert compacted == [messages[0], messages[1], latest_call, latest_res]
+
     def test_keeps_or_removes_a_system_reminder_with_the_reply_after_it(self):
         messages = [
             ChatMessage.from_system(text="rules"),
