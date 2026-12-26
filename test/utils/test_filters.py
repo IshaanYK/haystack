@@ -655,6 +655,22 @@ def test_document_matches_filter(filters, document, expected_result):
 
 
 @pytest.mark.parametrize(
+    "operator,document_value,filter_value",
+    [
+        (">", "March", "February"),
+        (">", "123", "45"),
+        (">=", "May 5", "May 4"),
+    ],
+)
+def test_document_matches_filter_ordering_rejects_non_iso_strings(operator, document_value, filter_value):
+    document = Document(meta={"name": document_value})
+    filters = {"field": "meta.name", "operator": operator, "value": filter_value}
+
+    with pytest.raises(FilterError):
+        document_matches_filter(filters, document)
+
+
+@pytest.mark.parametrize(
     "operator,document_value,filter_value,expected_result",
     [
         ("==", 0, False, False),

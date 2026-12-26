@@ -178,24 +178,37 @@ def _greater_than(value: Any, filter_value: Any, strict_datetime_comparison: boo
     return value > filter_value
 
 
+def _looks_like_partial_or_iso_date(value: Any) -> bool:
+    """Check whether a string starts with an ISO date or partial ISO date (`YYYY` or `YYYY-MM`)."""
+    if not isinstance(value, str):
+        return False
+    if len(value) == 4 and value.isdigit():
+        return True
+    if len(value) >= 7 and value[:4].isdigit() and value[4] == "-" and value[5:7].isdigit():
+        return len(value) == 7 or value[7] == "-"
+    return _looks_like_iso_date(value)
+
+
 def _parse_date(value: str) -> datetime:
     """
-    Try parsing the value as an ISO format date, then fall back to dateutil.parser.
+    Try parsing the value as an ISO format date, then fall back to dateutil.parser for ISO-shaped strings.
 
     Partial dates (e.g. "2024" or "2024-06") are completed to the start of the period, so "2024" becomes
     2024-01-01.
     """
+    msg = (
+        "Can't compare strings using operators '>', '>=', '<', '<='. "
+        "Strings are only comparable if they are ISO formatted dates."
+    )
     try:
         return datetime.fromisoformat(value)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError) as exc:
+        if not _looks_like_partial_or_iso_date(value):
+            raise FilterError(msg) from exc
         try:
             return dateutil.parser.parse(value, default=datetime(1, 1, 1))
-        except (ValueError, TypeError) as exc:
-            msg = (
-                "Can't compare strings using operators '>', '>=', '<', '<='. "
-                "Strings are only comparable if they are ISO formatted dates."
-            )
-            raise FilterError(msg) from exc
+        except (ValueError, TypeError) as parse_exc:
+            raise FilterError(msg) from parse_exc
 
 
 def _ensure_both_dates_naive_or_aware(date1: datetime, date2: datetime) -> tuple[datetime, datetime]:
