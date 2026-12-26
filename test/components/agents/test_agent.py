@@ -2040,6 +2040,17 @@ class TestAgentUserPromptInPipeline:
         assert "Question: Where is the Colosseum?" in rendered
         assert "Documents:" in rendered
 
+    def test_rag_pipeline_include_retriever_outputs(self, make_rag_pipeline):
+        pipeline = make_rag_pipeline()
+        query = "Where is the Colosseum?"
+        result = pipeline.run(
+            data={"retriever": {"query": query}, "agent": {"query": query, "messages": []}},
+            include_outputs_from={"retriever"},
+        )
+        assert "retriever" in result
+        assert "documents" in result["retriever"]
+        assert any("Colosseum" in doc.content for doc in result["retriever"]["documents"])
+
     def test_rag_pipeline_messages_plus_user_prompt(self, document_store_with_docs, weather_tool, monkeypatch):
         chat_generator = MockChatGenerator("Hello")
 

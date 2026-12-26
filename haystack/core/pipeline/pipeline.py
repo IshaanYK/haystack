@@ -351,6 +351,8 @@ class Pipeline(PipelineBase):
 
         if include_outputs_from is None:
             include_outputs_from = set()
+        else:
+            include_outputs_from = set(include_outputs_from)
 
         pipeline_outputs: dict[str, Any] = {}
         # Set when resuming from a snapshot that predates `INTERNAL_INPUTS_FORMAT` and therefore lost the sender of
