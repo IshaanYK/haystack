@@ -161,14 +161,13 @@ class JsonSchemaValidator:
 
         if json_schema is None:
             raise ValueError("Provide a JSON schema for validation either in the run method or in the component init.")
-        # fc payload is json object but subtree `parameters` is string - we need to convert to json object
-        # we need complete json to validate it against schema
-        last_message_json = self._recursive_json_to_object(last_message_content)
         using_openai_schema: bool = self._is_openai_function_calling_schema(json_schema)
         if using_openai_schema:
             validation_schema = json_schema["parameters"]
+            last_message_json = self._recursive_json_to_object(last_message_content)
         else:
             validation_schema = json_schema
+            last_message_json = self._prepare_value_for_schema(last_message_content, validation_schema)
         try:
             if using_openai_schema:
                 calls = last_message_json if isinstance(last_message_json, list) else [last_message_json]
@@ -205,6 +204,65 @@ class JsonSchemaValidator:
                 error_template, str(e), error_path, error_schema_path, validation_schema, failing_json=last_message.text
             )
             return {"validation_error": [ChatMessage.from_user(recovery_prompt)]}
+
+    @staticmethod
+    def _schema_accepts_string(schema: Any) -> bool:
+        if not isinstance(schema, dict):
+            return False
+        schema_type = schema.get("type")
+        if schema_type == "string" or (isinstance(schema_type, list) and "string" in schema_type):
+            return True
+        for combinator in ("anyOf", "oneOf", "allOf"):
+            options = schema.get(combinator)
+            if isinstance(options, list) and any(
+                JsonSchemaValidator._schema_accepts_string(option) for option in options
+            ):
+                return True
+        return False
+
+    def _prepare_value_for_schema(self, value: Any, schema: Any) -> Any:
+        if isinstance(value, str):
+            if self._schema_accepts_string(schema):
+                return value
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                return value
+            if isinstance(parsed, (dict, list)):
+                return self._prepare_value_for_schema(parsed, schema)
+            return value
+
+        if isinstance(value, dict):
+            if not isinstance(schema, dict):
+                return {k: self._recursive_json_to_object(v) for k, v in value.items()}
+            properties = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+            additional = schema.get("additionalProperties")
+            prepared: dict[str, Any] = {}
+            for k, v in value.items():
+                if k in properties:
+                    prop_schema = properties[k]
+                elif isinstance(additional, dict):
+                    prop_schema = additional
+                else:
+                    prop_schema = None
+                prepared[k] = self._prepare_value_for_schema(v, prop_schema)
+            return prepared
+
+        if isinstance(value, list):
+            if not isinstance(schema, dict):
+                return [self._recursive_json_to_object(item) for item in value]
+            schema_type = schema.get("type")
+            validates_array = schema_type == "array" or (isinstance(schema_type, list) and "array" in schema_type)
+            items_schema = schema.get("items") if validates_array else schema
+            if isinstance(items_schema, list):
+                prepared_items = []
+                for idx, item in enumerate(value):
+                    item_schema = items_schema[idx] if idx < len(items_schema) else schema.get("additionalItems")
+                    prepared_items.append(self._prepare_value_for_schema(item, item_schema))
+                return prepared_items
+            return [self._prepare_value_for_schema(item, items_schema) for item in value]
+
+        return value
 
     def _construct_error_recovery_message(
         self,

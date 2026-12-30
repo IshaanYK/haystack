@@ -209,6 +209,21 @@ class TestJsonSchemaValidator:
         assert "validation_error" in result
         assert len(result["validation_error"]) == 1
 
+    def test_preserves_json_text_in_string_fields(self):
+        schema = {
+            "type": "object",
+            "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+            "required": ["path", "content"],
+        }
+        message = ChatMessage.from_assistant(
+            json.dumps({"path": "package.json", "content": '{"name": "demo", "version": "1.0.0"}'})
+        )
+        validator = JsonSchemaValidator(json_schema=schema)
+
+        result = validator.run([message])
+
+        assert result == {"validated": [message]}
+
     #  Validates multiple messages against a provided JSON schema successfully.
     def test_validates_multiple_messages_against_json_schema(self, json_schema_github_compare, genuine_fc_message):
         validator = JsonSchemaValidator()
