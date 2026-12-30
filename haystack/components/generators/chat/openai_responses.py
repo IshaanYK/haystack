@@ -59,6 +59,12 @@ _DEFAULT_MAX_RETRIES = 5
 
 def _get_response_finish_reason(response: Response | ParsedResponse) -> FinishReason:
     """Return the normalized finish reason for a terminal OpenAI Responses API response."""
+    if response.status == "failed":
+        error = getattr(response, "error", None)
+        code = getattr(error, "code", None) if error is not None else None
+        message = getattr(error, "message", None) if error is not None else None
+        detail = ": ".join(part for part in (code, message) if part) or "Response status is 'failed'."
+        raise RuntimeError(detail)
     if (
         response.status == "incomplete"
         and response.incomplete_details is not None

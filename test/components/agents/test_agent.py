@@ -731,6 +731,19 @@ class TestGetModelExitReason:
     def test_empty_message_batch_is_not_an_exit(self):
         assert _get_model_exit_reason([]) is None
 
+    def test_failed_responses_status_raises_runtime_error(self):
+        from types import SimpleNamespace
+
+        from haystack.components.generators.chat.openai_responses import _get_response_finish_reason
+
+        failed_response = SimpleNamespace(
+            status="failed",
+            error=SimpleNamespace(code="server_error", message="upstream generation failed"),
+            output=[],
+        )
+        with pytest.raises(RuntimeError, match="server_error: upstream generation failed"):
+            _get_response_finish_reason(failed_response)  # type: ignore[arg-type]
+
 
 class TestAgentRun:
     def test_agent_with_no_tools(self):
