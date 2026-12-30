@@ -259,6 +259,12 @@ def test_output_type_round_trip_typing_generic_with_nonetype():
         assert deserialize_type(serialize_type(type_)) == type_
 
 
+@pytest.mark.parametrize("malformed_type", ["list[]", "dict[]", "typing.Optional[]", "list[   ]"])
+def test_empty_generic_args_raises_deserialization_error(malformed_type):
+    with pytest.raises(DeserializationError):
+        deserialize_type(malformed_type)
+
+
 def test_output_type_deserialization_legacy_ellipsis_literal():
     # Types serialized by older versions emitted the literal "Ellipsis"; make sure they still load.
     assert deserialize_type("tuple[int, Ellipsis]") == tuple[int, ...]

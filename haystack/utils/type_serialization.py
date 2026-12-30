@@ -134,6 +134,9 @@ def serialize_type(target: Any) -> str:
 
 
 def _parse_generic_args(args_str: str) -> list[str]:
+    if not args_str.strip():
+        raise DeserializationError(f"Empty generic type arguments in '{args_str}'.")
+
     args = []
     bracket_count = 0
     current_arg = ""
