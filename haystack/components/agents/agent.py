@@ -132,7 +132,24 @@ def _get_run_method_params(instance: "Agent") -> set[str]:
 
 def _public_outputs(state: State) -> dict[str, Any]:
     """Return the State data excluding the internal state keys (i.e. the Agent's user-facing outputs)."""
-    return {key: value for key, value in state.data.items() if key not in _INTERNAL_STATE_KEYS}
+    outputs = {key: value for key, value in state.data.items() if key not in _INTERNAL_STATE_KEYS}
+    counts = outputs.get("tool_call_counts")
+    if isinstance(counts, dict):
+        messages = outputs.get("messages") or []
+        unregistered_error_names = {
+            msg.tool_call_result.origin.tool_name
+            for msg in messages
+            if getattr(msg, "tool_call_result", None) is not None
+            and msg.tool_call_result.error
+            and isinstance(msg.tool_call_result.result, str)
+            and msg.tool_call_result.result.startswith("Tool '")
+            and "' not found." in msg.tool_call_result.result
+        }
+        if unregistered_error_names:
+            outputs["tool_call_counts"] = {
+                name: count for name, count in counts.items() if name not in unregistered_error_names
+            }
+    return outputs
 
 
 def _validate_hooks(hooks: dict[HookPoint, list[Hook]]) -> None:

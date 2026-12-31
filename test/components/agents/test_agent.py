@@ -259,6 +259,21 @@ def _parallel_tool_calling_generator() -> MockChatGenerator:
     )
 
 
+def test_unregistered_tool_not_in_tool_call_counts(weather_tool):
+    request = ChatMessage.from_assistant(tool_calls=[ToolCall(tool_name="absent", arguments={}, id="1")])
+    agent = Agent(
+        chat_generator=MockChatGenerator(responses=[request, "ok"]),
+        tools=[weather_tool],
+        max_agent_steps=2,
+    )
+    result = agent.run(messages=[ChatMessage.from_user("task")])
+
+    tool_results = [m.tool_call_result for m in result["messages"] if m.tool_call_result]
+    assert len(tool_results) == 1
+    assert tool_results[0].error is True
+    assert "absent" not in result["tool_call_counts"]
+
+
 class TestAgentInit:
     def test_state_schema_resolution(self, weather_tool):
         agent = Agent(
