@@ -204,6 +204,21 @@ class TestDOCXToDocument:
         assert isinstance(new_converter, DOCXToDocument)
         assert new_converter.table_format == DOCXTableFormat.MARKDOWN
 
+    def test_dir_and_bdo_text_preserved(self, docx_converter):
+        document = docx.Document()
+        paragraph = document.add_paragraph("Hello ")
+        paragraph._p.append(
+            parse_xml(f'<w:dir {_NAMESPACE_DECLARATIONS} w:val="rtl"><w:r><w:t>שלום</w:t></w:r></w:dir>')
+        )
+        paragraph._p.append(
+            parse_xml(f'<w:bdo {_NAMESPACE_DECLARATIONS} w:val="ltr"><w:r><w:t> world</w:t></w:r></w:bdo>')
+        )
+        buffer = io.BytesIO()
+        document.save(buffer)
+
+        output = docx_converter.run(sources=[ByteStream(data=buffer.getvalue())])
+        assert output["documents"][0].content == "Hello שלום world"
+
     def test_run(self, test_files_path, docx_converter):
         """
         Test if the component runs correctly

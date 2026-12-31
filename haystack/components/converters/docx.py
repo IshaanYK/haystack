@@ -37,7 +37,7 @@ _PLACEHOLDER_TAG = f"{{{_WORD_NS}}}showingPlcHdr"
 # A tracked deletion (`w:del`) and the old place of moved text (`w:moveFrom`) are not
 # shown, so they are left out.
 _RUN_CONTAINER_TAGS = frozenset(
-    f"{{{_WORD_NS}}}{name}" for name in ("ins", "moveTo", "smartTag", "customXml", "fldSimple")
+    f"{{{_WORD_NS}}}{name}" for name in ("ins", "moveTo", "smartTag", "customXml", "fldSimple", "dir", "bdo")
 )
 
 # A Markdown table row ends at a line break and its columns are separated by pipes, so
